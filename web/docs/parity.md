@@ -34,6 +34,7 @@ Route permissions (`getRoutePermissionCodename`):
 | `/machining/tasks/`                           | `access_machining_tasks`            |
 | `/maintenance/`                               | `access_maintenance`                |
 | `/maintenance/?tab=fault-requests`            | `access_maintenance_list`           |
+| `/maintenance/?tab=stock` (new: Bakım Deposu) | `access_maintenance_list`           |
 | `/welding/timesheet/`                         | `access_welding_timesheet`          |
 | `/maintenance/faults/task/`, `/`, login pages | none                                |
 

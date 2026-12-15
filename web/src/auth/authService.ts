@@ -171,8 +171,12 @@ function normalizePath(pathname: string): string {
 /** The permission a page needs, or null when it is open to every signed-in user. */
 export function routePermission(pathname: string, search = ''): string | null {
   const path = normalizePath(pathname);
-  // The maintenance list tab needs the list permission, as /maintenance/list/.
-  if (path === '/maintenance/' && search.includes('tab=fault-requests')) {
+  // The maintenance list tab needs the list permission, as /maintenance/list/;
+  // so does the Depo tab (Bakım Deposu), which is for the same team.
+  if (
+    path === '/maintenance/' &&
+    (search.includes('tab=fault-requests') || search.includes('tab=stock'))
+  ) {
     return ROUTE_PERMISSIONS['/maintenance/list/'] ?? null;
   }
   return ROUTE_PERMISSIONS[path] ?? null;
