@@ -23,12 +23,19 @@ export function MaintenancePage() {
       ? requested
       : 'create-request';
 
-  const tabs = [
-    { value: 'create-request', label: 'Yeni Talep' },
-    ...(canList ? [{ value: 'fault-requests', label: 'Açık Talepler' }] : []),
-    { value: 'resolved-requests', label: 'Çözülen' },
-    ...(canList ? [{ value: 'stock', label: 'Depo' }] : []),
-  ];
+  // Four tabs do not fit a phone with the long labels: the maintenance team
+  // (who also get Depo) see them shortened.
+  const tabs = canList
+    ? [
+        { value: 'create-request', label: 'Yeni' },
+        { value: 'fault-requests', label: 'Açık' },
+        { value: 'resolved-requests', label: 'Çözülen' },
+        { value: 'stock', label: 'Depo' },
+      ]
+    : [
+        { value: 'create-request', label: 'Yeni Talep' },
+        { value: 'resolved-requests', label: 'Çözülen' },
+      ];
 
   return (
     <Stack gap="md">

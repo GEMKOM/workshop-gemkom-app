@@ -89,6 +89,10 @@ describe('Bakım Deposu (Depo tab)', () => {
     signIn({ permissions: TEAM_PERMS });
     renderApp('/maintenance/?tab=stock');
     expect(await screen.findByText('M10x40 cıvata')).toBeInTheDocument();
+    // The maintenance team's four tabs, shortened to fit a phone.
+    for (const label of ['Yeni', 'Açık', 'Çözülen', 'Depo']) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
     expect(screen.getByText('Az')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Malzeme ara'), { target: { value: 'KABLO' } });
     expect(screen.queryByText('M10x40 cıvata')).not.toBeInTheDocument();
