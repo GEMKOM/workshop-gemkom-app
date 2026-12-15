@@ -72,6 +72,7 @@ export const AREAS: Area[] = [
     shortcuts: [
       { label: 'Yeni Talep Oluştur', path: '/maintenance/?tab=create-request' },
       { label: 'Bakım Talepleri', path: '/maintenance/?tab=fault-requests' },
+      { label: 'Bakım Deposu', path: '/maintenance/?tab=stock' },
     ],
     homeCard: true,
   },
