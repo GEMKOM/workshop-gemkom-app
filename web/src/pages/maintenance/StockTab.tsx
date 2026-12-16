@@ -25,11 +25,13 @@ import {
   type DestinationType,
   type SlipBody,
   type SlipKind,
+  type StockCardHit,
   type StockItem,
 } from '@/api/maintenanceStock';
 import { formatDate } from '@/lib/format';
 import { errorText, notify } from '@/ui/notify';
 import classes from './Maintenance.module.css';
+import { StockCodePicker } from './StockCodePicker';
 
 // Bakım Deposu on the phone: find the item, tap it, record one thing (Ver,
 // Giriş, İade or Say). The full lists and multi-item entries are on the
@@ -289,9 +291,19 @@ function NewItemSheet({ opened, onClose }: { opened: boolean; onClose: () => voi
   const [unit, setUnit] = useState('adet');
   const [place, setPlace] = useState('');
   const [initial, setInitial] = useState<string | number>('');
+  const [card, setCard] = useState<StockCardHit | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const pick = (picked: StockCardHit | null) => {
+    setCard(picked);
+    if (picked) {
+      setName(picked.name);
+      setUnit(picked.unit || 'adet');
+      if (picked.group) setGroup(picked.group);
+    }
+  };
   const close = () => {
+    setCard(null);
     setName('');
     setGroup('');
     setUnit('adet');
@@ -310,6 +322,7 @@ function NewItemSheet({ opened, onClose }: { opened: boolean; onClose: () => voi
     try {
       const item = await createStockItem({
         name: name.trim(),
+        stock_item: card ? card.id : null,
         group: group.trim(),
         unit: unit.trim() || 'adet',
         place: place.trim(),
@@ -333,11 +346,11 @@ function NewItemSheet({ opened, onClose }: { opened: boolean; onClose: () => voi
       classNames={{ content: classes.sheet }}
     >
       <Stack gap="sm" pb="md">
+        <StockCodePicker value={card} onPick={pick} />
         <TextInput
           label="Malzeme adı"
           placeholder="Örn. M10x40 cıvata"
           size="md"
-          data-autofocus
           value={name}
           onChange={(e) => setName(e.currentTarget.value)}
         />
@@ -444,7 +457,7 @@ export function StockTab() {
                 {it.name}
               </Text>
               <Text size="xs" c="dimmed" truncate>
-                {[it.group, it.place].filter(Boolean).join(' · ') || '—'}
+                {[it.stock_item_code, it.group, it.place].filter(Boolean).join(' · ') || '—'}
               </Text>
             </Stack>
             <Group gap={6} wrap="nowrap">

@@ -63,6 +63,28 @@ function serveStock(wentNegative: unknown[] = []) {
     if (url.pathname === '/maintenance-stock/slips/' && init.method === 'POST') {
       return json({ id: 11, lines: [], went_negative: wentNegative }, 201);
     }
+    if (url.pathname === '/maintenance-stock/stock-cards/') {
+      return json([
+        {
+          id: 501,
+          code: '0025 0000 0006 204 001',
+          name: 'RULMAN 6204 ZZ C3',
+          unit: 'adet',
+          group: 'Rulman',
+          is_active: true,
+          maintenance_item: null,
+        },
+        {
+          id: 502,
+          code: '0025 0000 0006 204 002',
+          name: 'RULMAN 6204 ZZE',
+          unit: 'adet',
+          group: 'Rulman',
+          is_active: true,
+          maintenance_item: { id: 1, name: 'M10x40 cıvata' },
+        },
+      ]);
+    }
     if (url.pathname === '/maintenance-stock/items/' && init.method === 'POST') {
       return json({ ...BOLT, id: 3, name: 'Rulman 6204' }, 201);
     }
@@ -144,5 +166,45 @@ describe('Bakım Deposu (Depo tab)', () => {
         note: '',
       }),
     );
+  });
+
+  it('adds an item from a stock code', async () => {
+    const calls = serveStock();
+    signIn({ permissions: TEAM_PERMS });
+    renderApp('/maintenance/?tab=stock');
+    fireEvent.click(await screen.findByRole('button', { name: 'Yeni Malzeme' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Yeni Malzeme' });
+    fireEvent.change(within(sheet).getByLabelText(/Stok kodu/), {
+      target: { value: 'rulman 6204' },
+    });
+    // A card another item already uses cannot be picked.
+    expect(
+      await within(sheet).findByRole('button', { name: '0025 0000 0006 204 002 RULMAN 6204 ZZE' }),
+    ).toBeDisabled();
+    expect(within(sheet).getByText('Zaten bağlı: M10x40 cıvata')).toBeInTheDocument();
+    fireEvent.click(
+      within(sheet).getByRole('button', { name: '0025 0000 0006 204 001 RULMAN 6204 ZZ C3' }),
+    );
+    expect(within(sheet).getByLabelText('Malzeme adı')).toHaveValue('RULMAN 6204 ZZ C3');
+    expect(within(sheet).getByLabelText('Grup')).toHaveValue('Rulman');
+    expect(within(sheet).getByRole('button', { name: 'Kaldır' })).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Ekle' }));
+    await waitFor(() =>
+      expect(
+        calls.find(
+          (c) => c.init.method === 'POST' && c.url.pathname === '/maintenance-stock/items/',
+        )?.body,
+      ).toMatchObject({
+        name: 'RULMAN 6204 ZZ C3',
+        stock_item: 501,
+        unit: 'adet',
+        group: 'Rulman',
+      }),
+    );
+    expect(
+      calls
+        .find((c) => c.url.pathname === '/maintenance-stock/stock-cards/')
+        ?.url.searchParams.get('search'),
+    ).toBe('rulman 6204');
   });
 });

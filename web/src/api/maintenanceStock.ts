@@ -21,6 +21,22 @@ export interface StockItem {
   is_low: boolean;
   is_active: boolean;
   last_counted_at: string | null;
+  /** The main stock card it points to, for reference only. */
+  stock_item?: number | null;
+  stock_item_code?: string | null;
+}
+
+/** A main stock card from the stock-code search. */
+export interface StockCardHit {
+  id: number;
+  code: string;
+  name: string;
+  /** In maintenance's spelling (m, lt, adet…). */
+  unit: string;
+  group: string;
+  is_active: boolean;
+  /** The maintenance item already linked to this card (one item per card). */
+  maintenance_item: { id: number; name: string } | null;
 }
 
 export interface Destinations {
@@ -49,6 +65,7 @@ export interface SlipResult {
 
 export interface NewItemBody {
   name: string;
+  stock_item?: number | null;
   group?: string;
   unit?: string;
   place?: string;
@@ -94,6 +111,16 @@ export function postSlip(body: SlipBody) {
   return apiFetch<SlipResult>(`${BASE}/slips/`, { method: 'POST', body });
 }
 
+/**
+ * Main stock cards to link a new item to (reference only). Forgiving: Turkish
+ * letters, case, spacing ("m10x40" finds "M10 X 40") and word order.
+ */
+export function searchStockCards(term: string, signal?: AbortSignal) {
+  return apiFetch<unknown>(`${BASE}/stock-cards/`, { params: { search: term }, signal }).then(
+    (data) => (Array.isArray(data) ? (data as StockCardHit[]) : []),
+  );
+}
+
 export function createStockItem(body: NewItemBody) {
   return apiFetch<StockItem>(`${BASE}/items/`, { method: 'POST', body });
 }
@@ -106,9 +133,12 @@ export function qty(value: string | number | null | undefined): string {
   return n.toLocaleString('tr-TR', { maximumFractionDigits: 3 });
 }
 
-/** Case- and dot-insensitive Turkish search over name, group and place. */
+/** Case- and dot-insensitive Turkish search over name, group, place and stock code. */
 export function matchesSearch(item: StockItem, search: string): boolean {
   const words = search.toLocaleLowerCase('tr').split(/\s+/).filter(Boolean);
-  const text = `${item.name} ${item.group} ${item.place}`.toLocaleLowerCase('tr');
+  const text =
+    `${item.name} ${item.group} ${item.place} ${item.stock_item_code ?? ''}`.toLocaleLowerCase(
+      'tr',
+    );
   return words.every((w) => text.includes(w));
 }
