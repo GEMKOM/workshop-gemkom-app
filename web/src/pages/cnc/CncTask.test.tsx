@@ -166,7 +166,8 @@ describe('cnc task', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Fire Sac Ölçüleri' });
     fireEvent.change(within(sheet).getByLabelText('En (mm)'), { target: { value: '600' } });
     fireEvent.change(within(sheet).getByLabelText('Boy (mm)'), { target: { value: '400' } });
-    expect(within(sheet).getByText(/Kısa kenarı 500 mm'den kısa/)).toBeInTheDocument();
+    // Any size goes to stock: no "too short, counts as fire" note (2026-12-18).
+    expect(within(sheet).queryByText(/fireye sayılır/)).not.toBeInTheDocument();
     fireEvent.change(within(sheet).getByLabelText('Boy (mm)'), { target: { value: '1200' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Görevi Tamamla' }));
     const codes = await screen.findByRole('dialog', { name: /Fire sac kodları/ });

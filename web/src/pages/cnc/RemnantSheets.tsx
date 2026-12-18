@@ -17,11 +17,9 @@ import { useState } from 'react';
 import type { BookedRemnant } from '@/api/cnc';
 import {
   buildRemnant,
-  parseDecimal,
   SHAPE_LABELS,
   SHAPES,
   shapeFields,
-  shortSideMm,
   sizeText,
   type Remnant,
   type RemnantInput,
@@ -29,11 +27,9 @@ import {
 import sheets from '@/ui/Sheets.module.css';
 
 // Legacy cnc_cutting/tasks/remnantFinishModal.js and remnantCodesModal.js: the
-// remnants a finished cut returns to stock (shape and size; a piece whose short
-// side is under 500 mm counts as fire), then the codes the server gave them,
+// remnants a finished cut returns to stock (shape and size; any size the
+// operator enters is kept, no minimum since 2026-12-18), then the codes the server gave them,
 // to write on the sheets and print.
-
-export const MIN_REMNANT_SIDE_MM = 500;
 
 interface Row extends RemnantInput {
   id: number;
@@ -48,12 +44,6 @@ const newRow = (): Row => ({
   area: '',
   quantity: '1',
 });
-
-function isScrap(row: Row): boolean {
-  const width = parseDecimal(row.width, 1);
-  const length = row.shape === 'circle' ? width : parseDecimal(row.length, 1);
-  return width > 0 && length > 0 && shortSideMm(row.shape, width, length) < MIN_REMNANT_SIDE_MM;
-}
 
 /** Reads the rows; the first problem stops it. */
 export function readRemnantRows(rows: RemnantInput[]): { remnants: Remnant[]; error: string } {
@@ -156,13 +146,6 @@ export function RemnantSheet({
                   />
                 ))}
               </Group>
-              {isScrap(row) ? (
-                <Text size="xs" c="orange.8" mt={6}>
-                  {row.shape === 'circle'
-                    ? `Çapı ${MIN_REMNANT_SIDE_MM} mm'den küçük: stoğa alınmaz, fireye sayılır.`
-                    : `Kısa kenarı ${MIN_REMNANT_SIDE_MM} mm'den kısa: stoğa alınmaz, fireye sayılır.`}
-                </Text>
-              ) : null}
             </Paper>
           );
         })}
