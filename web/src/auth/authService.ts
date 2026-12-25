@@ -279,13 +279,28 @@ export class NoWorkshopAccessError extends Error {
   }
 }
 
+/** The server answered and refused the username and password. */
+export class BadCredentialsError extends Error {
+  constructor() {
+    super('Bad credentials');
+    this.name = 'BadCredentialsError';
+  }
+}
+
+/**
+ * Signs in. Rejects with BadCredentialsError only when the server itself
+ * refused the username and password; no answer at all (fetch rejects) or a
+ * server fault is any other error, so the login page doesn't blame the password
+ * for a phone that could not reach the server.
+ */
 export async function login(username: string, password: string): Promise<void> {
   const response = await fetch(`${backendBase}/token/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password }),
   });
-  if (!response.ok) throw new Error('Login failed');
+  if (response.status === 401 || response.status === 400) throw new BadCredentialsError();
+  if (!response.ok) throw new Error(`Login failed (${response.status})`);
 
   const data = (await response.json()) as { access: string; refresh: string };
   setTokens(data.access, data.refresh);
