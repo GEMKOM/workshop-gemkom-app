@@ -1,5 +1,6 @@
 import {
   authedFetch,
+  BadCredentialsError,
   hasPermission,
   isLoggedIn,
   login,
@@ -60,6 +61,36 @@ describe('login', () => {
     await expect(login('ali', 'secret')).rejects.toBeInstanceOf(NoWorkshopAccessError);
     expect(isLoggedIn()).toBe(false);
     expect(localStorage.getItem('user')).toBeNull();
+  });
+
+  it('says bad credentials only when the server refused them', async () => {
+    mockFetch(() => json({ detail: 'No active account found' }, 401));
+    await expect(login('ali', 'wrong')).rejects.toBeInstanceOf(BadCredentialsError);
+    expect(isLoggedIn()).toBe(false);
+  });
+
+  it('treats a 400 from the sign-in as refused credentials too', async () => {
+    mockFetch(() => json({ password: ['This field may not be blank.'] }, 400));
+    await expect(login('ali', ' ')).rejects.toBeInstanceOf(BadCredentialsError);
+  });
+
+  it('does not blame the credentials when the server cannot be reached', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+    );
+    const failure = await login('ali', 'secret').catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).not.toBeInstanceOf(BadCredentialsError);
+    expect(isLoggedIn()).toBe(false);
+  });
+
+  it('does not blame the credentials for a server fault', async () => {
+    mockFetch(() => new Response('Service Unavailable', { status: 503 }));
+    const failure = await login('ali', 'secret').catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).not.toBeInstanceOf(BadCredentialsError);
+    expect(isLoggedIn()).toBe(false);
   });
 
   it('sends no X-Subdomain header', async () => {
