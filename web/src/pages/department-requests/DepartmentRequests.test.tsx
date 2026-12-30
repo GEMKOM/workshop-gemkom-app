@@ -84,6 +84,174 @@ describe('department request list', () => {
   });
 });
 
+describe('purchase progress of a transferred request', () => {
+  const TRANSFERRED = {
+    id: 5,
+    request_number: 'DT-105',
+    title: 'Rulman',
+    status: 'transferred',
+    status_label: 'Satın Almaya Aktarıldı',
+    priority: 'normal',
+    items_count: 3,
+  };
+  const MIXED = {
+    stage: 'proforma',
+    label: 'Proforma Aşamasında',
+    total: 3,
+    mixed: true,
+    counts: [
+      { stage: 'proforma', label: 'Proforma Aşamasında', count: 1 },
+      { stage: 'ordered', label: 'Sipariş Verildi', count: 1 },
+      { stage: 'cancelled', label: 'Vazgeçildi', count: 1 },
+    ],
+  };
+  const LINES = [
+    {
+      id: 51,
+      stage: 'proforma',
+      stage_label: 'Proforma Aşamasında',
+      item_name: 'FABRİKA BAKIM ONARIM GİDERLERİ',
+      item_description: 'Rulman 6204',
+      item_unit: 'adet',
+      quantity: '4.000',
+      purchase_request_number: 'PR-2026-0100',
+      order_no: 1502,
+      ordered_at: '2026-12-20',
+      expected_delivery: '2026-12-27',
+    },
+    {
+      id: 52,
+      stage: 'cancelled',
+      stage_label: 'Vazgeçildi',
+      item_name: 'FABRİKA BAKIM ONARIM GİDERLERİ',
+      item_description: '',
+      item_unit: 'adet',
+      quantity: '1.500',
+      purchase_request_number: null,
+      order_no: null,
+      ordered_at: null,
+      expected_delivery: null,
+    },
+  ];
+
+  function open(rows: unknown[], detail?: unknown) {
+    const calls = serve(({ url }) => {
+      if (url.pathname === '/planning/department-requests/my_requests/') {
+        return json({ count: rows.length, next: null, results: rows });
+      }
+      if (url.pathname === '/planning/department-requests/5/') {
+        return detail === undefined ? json({ detail: 'x' }, 500) : json(detail);
+      }
+      return undefined;
+    });
+    signIn({ permissions: { access_department_requests: true } });
+    renderApp('/department-requests/');
+    return calls;
+  }
+
+  it('says where the request stands instead of "Satın Almaya Aktarıldı"', async () => {
+    open([
+      {
+        ...TRANSFERRED,
+        purchase_progress: {
+          stage: 'ordered',
+          label: 'Sipariş Verildi',
+          total: 3,
+          mixed: false,
+          counts: [{ stage: 'ordered', label: 'Sipariş Verildi', count: 3 }],
+        },
+      },
+    ]);
+    const card = (await screen.findByText('Rulman')).closest('[data-request-id]') as HTMLElement;
+    expect(within(card).getByText('Sipariş Verildi')).toBeInTheDocument();
+    expect(within(card).queryByText('Satın Almaya Aktarıldı')).not.toBeInTheDocument();
+    // The lists send the number of rows, not the rows.
+    expect(within(card).getByText('3 ürün')).toBeInTheDocument();
+  });
+
+  it('names the least advanced stage with its share when the lines differ', async () => {
+    open([{ ...TRANSFERRED, purchase_progress: MIXED }]);
+    const card = (await screen.findByText('Rulman')).closest('[data-request-id]') as HTMLElement;
+    expect(within(card).getByText('Proforma Aşamasında (1/3)')).toBeInTheDocument();
+    expect(within(card).getByText('1 Sipariş Verildi · 1 Vazgeçildi')).toBeInTheDocument();
+  });
+
+  it('opens the lines with their own stage, request and order', async () => {
+    const calls = open([{ ...TRANSFERRED, purchase_progress: MIXED }], {
+      ...TRANSFERRED,
+      purchase_progress: { ...MIXED, lines: LINES },
+    });
+    const card = (await screen.findByText('Rulman')).closest('[data-request-id]') as HTMLElement;
+    // Nothing is asked for until the card is opened.
+    expect(calls.some((c) => c.url.pathname === '/planning/department-requests/5/')).toBe(false);
+    fireEvent.click(within(card).getByRole('button', { name: 'Kalemleri göster' }));
+
+    const first = (await within(card).findByText('Rulman 6204')).closest(
+      '[data-line-id]',
+    ) as HTMLElement;
+    expect(within(first).getByText('Proforma Aşamasında')).toBeInTheDocument();
+    expect(
+      within(first).getByText(
+        '4 adet · Talep PR-2026-0100 · Sipariş 1502 · Sipariş tarihi 20.12.2026 · Tahmini teslim 27.12.2026',
+      ),
+    ).toBeInTheDocument();
+    // No description: the card's name stands in; nothing ordered, nothing claimed.
+    const second = within(card)
+      .getByText('FABRİKA BAKIM ONARIM GİDERLERİ')
+      .closest('[data-line-id]') as HTMLElement;
+    expect(within(second).getByText('Vazgeçildi')).toBeInTheDocument();
+    expect(within(second).getByText('1,5 adet')).toBeInTheDocument();
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Kalemleri gizle' }));
+    expect(within(card).queryByText('Rulman 6204')).not.toBeInTheDocument();
+  });
+
+  it('"Yenile" reads the opened lines again, so the card and its lines agree', async () => {
+    let paid = false;
+    const lines = () =>
+      paid ? [{ ...LINES[0], stage: 'ordered', stage_label: 'Sipariş Verildi' }] : [LINES[0]];
+    serve(({ url }) => {
+      if (url.pathname === '/planning/department-requests/my_requests/') {
+        return json({ next: null, results: [{ ...TRANSFERRED, purchase_progress: MIXED }] });
+      }
+      if (url.pathname === '/planning/department-requests/5/') {
+        return json({ ...TRANSFERRED, purchase_progress: { ...MIXED, lines: lines() } });
+      }
+      return undefined;
+    });
+    signIn({ permissions: { access_department_requests: true } });
+    renderApp('/department-requests/');
+    const card = (await screen.findByText('Rulman')).closest('[data-request-id]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Kalemleri göster' }));
+    const line = (await within(card).findByText('Rulman 6204')).closest(
+      '[data-line-id]',
+    ) as HTMLElement;
+    expect(within(line).getByText('Proforma Aşamasında')).toBeInTheDocument();
+
+    paid = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Yenile' }));
+    await waitFor(() => expect(within(line).getByText('Sipariş Verildi')).toBeInTheDocument());
+  });
+
+  it('says so when the lines cannot be loaded', async () => {
+    open([{ ...TRANSFERRED, purchase_progress: MIXED }]);
+    const card = (await screen.findByText('Rulman')).closest('[data-request-id]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Kalemleri göster' }));
+    expect(
+      await within(card).findByText('Kalemler yüklenemedi. Lütfen tekrar deneyin.', undefined, {
+        timeout: 5000,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the plain status and offers no lines without progress', async () => {
+    open([{ ...TRANSFERRED, purchase_progress: null }]);
+    const card = (await screen.findByText('Rulman')).closest('[data-request-id]') as HTMLElement;
+    expect(within(card).getByText('Satın Almaya Aktarıldı')).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Kalemleri göster' })).toBeNull();
+  });
+});
+
 describe('create department request', () => {
   it('builds the legacy payload from the type and items', () => {
     expect(

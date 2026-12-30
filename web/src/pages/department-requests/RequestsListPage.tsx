@@ -9,17 +9,27 @@ import {
   Text,
   ThemeIcon,
 } from '@mantine/core';
-import { IconAlertTriangle, IconClipboardList, IconPlus, IconRefresh } from '@tabler/icons-react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import {
+  IconAlertTriangle,
+  IconChevronDown,
+  IconChevronUp,
+  IconClipboardList,
+  IconPlus,
+  IconRefresh,
+} from '@tabler/icons-react';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import {
+  myRequestKeys,
   myRequestsQueryOptions,
   PRIORITY_OPTIONS,
+  requestDetailQueryOptions,
   STATUS_OPTIONS,
   type DepartmentRequest,
+  type PurchaseProgressLine,
 } from '@/api/departmentRequests';
-import { formatDate, formatDateTime } from '@/lib/format';
+import { formatDate, formatDateTime, formatNumber } from '@/lib/format';
 import classes from './DepartmentRequests.module.css';
 
 // Legacy department-requests/list.js: the user's own requests as cards.
@@ -31,6 +41,21 @@ const STATUS_COLOR: Record<string, string> = {
   rejected: 'red',
   transferred: 'blue',
   cancelled: 'gray',
+};
+
+// A transferred request says where it stands in purchasing (purchase_progress).
+const STAGE_COLOR: Record<string, string> = {
+  planning: 'gray',
+  to_buy: 'blue',
+  approval: 'yellow',
+  in_pr: 'yellow',
+  proforma: 'orange',
+  ordered: 'grape',
+  partially_received: 'green',
+  received: 'green',
+  from_stock: 'green',
+  closed: 'gray',
+  cancelled: 'red',
 };
 
 const PRIORITY_COLOR: Record<string, string> = {
@@ -52,21 +77,102 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
+function lineQuantity(line: PurchaseProgressLine): string {
+  if (line.quantity === null || line.quantity === undefined || line.quantity === '') return '';
+  const quantity = formatNumber(line.quantity, { maximumFractionDigits: 3 });
+  return [quantity, line.item_unit].filter(Boolean).join(' ');
+}
+
+/** The request's lines with where each stands; asked for when the card is opened. */
+function RequestLines({ requestId }: { requestId: number }) {
+  const detail = useQuery(requestDetailQueryOptions(requestId));
+  if (detail.isPending) {
+    return (
+      <Group gap="xs" mt="sm">
+        <Loader size="xs" />
+        <Text size="sm" c="dimmed">
+          Kalemler yükleniyor...
+        </Text>
+      </Group>
+    );
+  }
+  const lines = detail.data?.purchase_progress?.lines ?? [];
+  if (detail.isError || lines.length === 0) {
+    return (
+      <Text size="sm" c="dimmed" mt="sm">
+        {detail.isError ? 'Kalemler yüklenemedi. Lütfen tekrar deneyin.' : 'Kalem bulunamadı.'}
+      </Text>
+    );
+  }
+  return (
+    <Stack gap={0} mt="sm" className={classes.lines}>
+      {lines.map((line) => {
+        const order = [
+          line.purchase_request_number ? `Talep ${line.purchase_request_number}` : null,
+          line.order_no ? `Sipariş ${line.order_no}` : null,
+          line.ordered_at ? `Sipariş tarihi ${formatDate(line.ordered_at)}` : null,
+          line.expected_delivery ? `Tahmini teslim ${formatDate(line.expected_delivery)}` : null,
+        ].filter(Boolean);
+        return (
+          <div key={line.id} className={classes.line} data-line-id={line.id}>
+            <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
+              <Text size="sm" fw={500} className={classes.description}>
+                {line.item_description || line.item_name || '-'}
+              </Text>
+              <Badge
+                color={STAGE_COLOR[line.stage] ?? 'blue'}
+                variant="light"
+                className={classes.stage}
+              >
+                {line.stage_label}
+              </Badge>
+            </Group>
+            <Text size="xs" c="dimmed">
+              {[lineQuantity(line), ...order].filter(Boolean).join(' · ')}
+            </Text>
+          </div>
+        );
+      })}
+    </Stack>
+  );
+}
+
 function RequestCard({ request }: { request: DepartmentRequest }) {
+  const [open, setOpen] = useState(false);
   const priority =
     PRIORITY_OPTIONS.find((p) => p.value === request.priority) ?? PRIORITY_OPTIONS[0]!;
   const statusLabel =
     request.status_label ?? STATUS_OPTIONS.find((s) => s.value === request.status)?.label;
+  // The stage is the least advanced line's; "1/3" when the lines differ.
+  const progress = request.status === 'transferred' ? request.purchase_progress : null;
+  const here = progress?.counts.find((c) => c.stage === progress.stage)?.count ?? 0;
+  const others = progress?.mixed ? progress.counts.filter((c) => c.stage !== progress.stage) : [];
+  const itemsCount = request.items?.length ?? request.items_count ?? 0;
   return (
     <Paper withBorder p="md" className={classes.card} data-request-id={request.id}>
-      <Group justify="space-between" wrap="nowrap" gap="xs">
+      <Group justify="space-between" wrap="nowrap" gap="xs" align="flex-start">
         <Text ff="monospace" fw={600} size="sm">
           #{request.request_number}
         </Text>
-        <Badge color={STATUS_COLOR[request.status] ?? 'gray'} variant="light">
-          {statusLabel}
-        </Badge>
+        {progress ? (
+          <Badge
+            color={STAGE_COLOR[progress.stage] ?? 'blue'}
+            variant="light"
+            className={classes.stage}
+          >
+            {progress.mixed ? `${progress.label} (${here}/${progress.total})` : progress.label}
+          </Badge>
+        ) : (
+          <Badge color={STATUS_COLOR[request.status] ?? 'gray'} variant="light">
+            {statusLabel}
+          </Badge>
+        )}
       </Group>
+      {others.length > 0 ? (
+        <Text size="xs" c="dimmed" ta="right" mt={2}>
+          {others.map((c) => `${c.count} ${c.label}`).join(' · ')}
+        </Text>
+      ) : null}
       <Text fw={600} fz="lg" mt={4}>
         {request.title || 'Başlıksız Talep'}
       </Text>
@@ -78,27 +184,43 @@ function RequestCard({ request }: { request: DepartmentRequest }) {
         <Field label="Departman" value={request.department || '-'} />
         <Field label="İhtiyaç Tarihi" value={formatDate(request.needed_date) || '-'} />
         <Field label="Oluşturulma" value={formatDateTime(request.created_at) || '-'} />
-        {request.items && request.items.length > 0 ? (
-          <Field label="Ürün Sayısı" value={`${request.items.length} ürün`} />
-        ) : null}
+        {itemsCount > 0 ? <Field label="Ürün Sayısı" value={`${itemsCount} ürün`} /> : null}
       </div>
       {request.description ? (
         <Text size="sm" c="dimmed" mt="sm" className={classes.description}>
           {request.description}
         </Text>
       ) : null}
-      <Group mt="sm" gap="xs">
+      <Group mt="sm" gap="xs" justify="space-between">
         <Badge color={PRIORITY_COLOR[priority.value]} variant="outline">
           {priority.label}
         </Badge>
+        {progress ? (
+          <Button
+            variant="subtle"
+            size="compact-sm"
+            aria-expanded={open}
+            rightSection={open ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? 'Kalemleri gizle' : 'Kalemleri göster'}
+          </Button>
+        ) : null}
       </Group>
+      {progress && open ? <RequestLines requestId={request.id} /> : null}
     </Paper>
   );
 }
 
 export function RequestsListPage() {
+  const queryClient = useQueryClient();
   const requests = useInfiniteQuery(myRequestsQueryOptions());
   const [status, setStatus] = useState('');
+  // Yenile also reads the opened cards' lines again, so a card and its lines agree.
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: myRequestKeys.details });
+    void requests.refetch();
+  };
   const all = requests.data?.pages.flatMap((page) => page.results) ?? [];
   const shown = status ? all.filter((r) => r.status === status) : all;
 
@@ -117,7 +239,7 @@ export function RequestsListPage() {
           variant="default"
           px="md"
           aria-label="Yenile"
-          onClick={() => void requests.refetch()}
+          onClick={refresh}
           loading={requests.isRefetching}
         >
           <IconRefresh size={22} />
