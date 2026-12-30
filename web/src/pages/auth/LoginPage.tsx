@@ -1,7 +1,12 @@
 import { Alert, Anchor, Button, Modal, PasswordInput, Stack, Text, TextInput } from '@mantine/core';
 import { IconAlertCircle, IconCheck } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
-import { forgotPassword, login, NoWorkshopAccessError } from '@/auth/authService';
+import {
+  BadCredentialsError,
+  forgotPassword,
+  login,
+  NoWorkshopAccessError,
+} from '@/auth/authService';
 import { AuthScreen } from './AuthScreen';
 
 // Legacy login/login.js. The separate "Admin Girişi" form called the same
@@ -30,11 +35,7 @@ export function LoginPage() {
     try {
       await login(username.trim(), password);
     } catch (err) {
-      setError(
-        err instanceof NoWorkshopAccessError
-          ? 'Bu portala giriş yetkiniz bulunmuyor.'
-          : 'Kullanıcı adı veya şifre hatalı. Lütfen tekrar deneyin.',
-      );
+      setError(loginErrorMessage(err));
       setBusy(false);
     }
   };
@@ -77,6 +78,19 @@ export function LoginPage() {
   );
 }
 
+export const CONNECTION_ERROR = 'Bağlantı hatası. Lütfen tekrar deneyin.';
+
+// Only an answer from the server may blame the username or password. A phone
+// that could not reach the server, or a server fault, is a connection error:
+// the password may well be right.
+function loginErrorMessage(err: unknown): string {
+  if (err instanceof NoWorkshopAccessError) return 'Bu portala giriş yetkiniz bulunmuyor.';
+  if (err instanceof BadCredentialsError) {
+    return 'Kullanıcı adı veya şifre hatalı. Lütfen tekrar deneyin.';
+  }
+  return CONNECTION_ERROR;
+}
+
 /**
  * Legacy forgot-password modal. It reports "iletildi" whatever the server says,
  * so the answer doesn't reveal which usernames exist; only a network failure
@@ -100,7 +114,7 @@ function ForgotPasswordModal({ onClose }: { onClose: () => void }) {
       setState('sent');
       window.setTimeout(onClose, 2000);
     } catch {
-      setError('Bağlantı hatası. Lütfen tekrar deneyin.');
+      setError(CONNECTION_ERROR);
       setState('idle');
     }
   };
