@@ -17,10 +17,11 @@ import {
   IconPlus,
   IconRefresh,
 } from '@tabler/icons-react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import {
+  myRequestKeys,
   myRequestsQueryOptions,
   PRIORITY_OPTIONS,
   requestDetailQueryOptions,
@@ -53,6 +54,7 @@ const STAGE_COLOR: Record<string, string> = {
   partially_received: 'green',
   received: 'green',
   from_stock: 'green',
+  closed: 'gray',
   cancelled: 'red',
 };
 
@@ -211,8 +213,14 @@ function RequestCard({ request }: { request: DepartmentRequest }) {
 }
 
 export function RequestsListPage() {
+  const queryClient = useQueryClient();
   const requests = useInfiniteQuery(myRequestsQueryOptions());
   const [status, setStatus] = useState('');
+  // Yenile also reads the opened cards' lines again, so a card and its lines agree.
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: myRequestKeys.details });
+    void requests.refetch();
+  };
   const all = requests.data?.pages.flatMap((page) => page.results) ?? [];
   const shown = status ? all.filter((r) => r.status === status) : all;
 
@@ -231,7 +239,7 @@ export function RequestsListPage() {
           variant="default"
           px="md"
           aria-label="Yenile"
-          onClick={() => void requests.refetch()}
+          onClick={refresh}
           loading={requests.isRefetching}
         >
           <IconRefresh size={22} />

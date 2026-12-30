@@ -121,6 +121,7 @@ export const REQUEST_TYPES = [
 
 export const myRequestKeys = {
   all: ['departmentRequests', 'mine'] as const,
+  details: ['departmentRequests', 'detail'] as const,
   detail: (id: number) => ['departmentRequests', 'detail', id] as const,
 };
 

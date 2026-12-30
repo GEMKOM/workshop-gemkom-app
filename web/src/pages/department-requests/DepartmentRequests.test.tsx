@@ -206,6 +206,33 @@ describe('purchase progress of a transferred request', () => {
     expect(within(card).queryByText('Rulman 6204')).not.toBeInTheDocument();
   });
 
+  it('"Yenile" reads the opened lines again, so the card and its lines agree', async () => {
+    let paid = false;
+    const lines = () =>
+      paid ? [{ ...LINES[0], stage: 'ordered', stage_label: 'Sipariş Verildi' }] : [LINES[0]];
+    serve(({ url }) => {
+      if (url.pathname === '/planning/department-requests/my_requests/') {
+        return json({ next: null, results: [{ ...TRANSFERRED, purchase_progress: MIXED }] });
+      }
+      if (url.pathname === '/planning/department-requests/5/') {
+        return json({ ...TRANSFERRED, purchase_progress: { ...MIXED, lines: lines() } });
+      }
+      return undefined;
+    });
+    signIn({ permissions: { access_department_requests: true } });
+    renderApp('/department-requests/');
+    const card = (await screen.findByText('Rulman')).closest('[data-request-id]') as HTMLElement;
+    fireEvent.click(within(card).getByRole('button', { name: 'Kalemleri göster' }));
+    const line = (await within(card).findByText('Rulman 6204')).closest(
+      '[data-line-id]',
+    ) as HTMLElement;
+    expect(within(line).getByText('Proforma Aşamasında')).toBeInTheDocument();
+
+    paid = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Yenile' }));
+    await waitFor(() => expect(within(line).getByText('Sipariş Verildi')).toBeInTheDocument());
+  });
+
   it('says so when the lines cannot be loaded', async () => {
     open([{ ...TRANSFERRED, purchase_progress: MIXED }]);
     const card = (await screen.findByText('Rulman')).closest('[data-request-id]') as HTMLElement;
