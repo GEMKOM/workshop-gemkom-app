@@ -1,4 +1,4 @@
-import { infiniteQueryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { apiFetch } from './client';
 
 // Department requests, as the legacy generic/purchaseRequest.js used them.
@@ -7,6 +7,42 @@ export type RequestStatus =
   'draft' | 'submitted' | 'approved' | 'rejected' | 'transferred' | 'cancelled';
 
 export type RequestPriority = 'normal' | 'urgent' | 'critical';
+
+/** One stage of a request in purchasing and how many of its lines are there. */
+export interface PurchaseProgressCount {
+  stage: string;
+  label: string;
+  count: number;
+}
+
+/** One line of a request as planning passed it on (the detail only). */
+export interface PurchaseProgressLine {
+  id: number;
+  stage: string;
+  stage_label: string;
+  item_name?: string | null;
+  item_unit?: string | null;
+  item_description?: string | null;
+  quantity?: number | string | null;
+  purchase_request_number?: string | null;
+  order_no?: number | null;
+  ordered_at?: string | null;
+  expected_delivery?: string | null;
+}
+
+/**
+ * Where a request planning took over stands in purchasing: the stage of its
+ * least advanced line, and the count per stage. The backend reads it from
+ * planning, purchasing and Mal Kabul.
+ */
+export interface PurchaseProgress {
+  stage: string;
+  label: string;
+  total: number;
+  mixed: boolean;
+  counts: PurchaseProgressCount[];
+  lines?: PurchaseProgressLine[];
+}
 
 export interface DepartmentRequest {
   id: number;
@@ -22,6 +58,10 @@ export interface DepartmentRequest {
   created_at?: string | null;
   description?: string | null;
   items?: unknown[] | null;
+  /** The lists send the number of rows, not the rows. */
+  items_count?: number | null;
+  /** Only on a transferred request that has planning lines. */
+  purchase_progress?: PurchaseProgress | null;
   [key: string]: unknown;
 }
 
@@ -81,7 +121,17 @@ export const REQUEST_TYPES = [
 
 export const myRequestKeys = {
   all: ['departmentRequests', 'mine'] as const,
+  detail: (id: number) => ['departmentRequests', 'detail', id] as const,
 };
+
+/** One request with its lines' purchase stages (GET <id>/). */
+export function requestDetailQueryOptions(id: number) {
+  return queryOptions({
+    queryKey: myRequestKeys.detail(id),
+    queryFn: ({ signal }) =>
+      apiFetch<DepartmentRequest>(`/planning/department-requests/${id}/`, { signal }),
+  });
+}
 
 /**
  * The user's requests, a page at a time (GET my_requests/). The backend's

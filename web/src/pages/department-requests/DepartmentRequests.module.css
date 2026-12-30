@@ -14,6 +14,33 @@
   overflow-wrap: anywhere;
 }
 
+/* A stage name can be long ("Proforma Aşamasında (1/3)"): keep it whole. */
+.stage {
+  flex-shrink: 0;
+  max-width: 70%;
+  height: auto;
+  min-height: 22px;
+}
+
+.stage :global(.mantine-Badge-label) {
+  white-space: normal;
+  text-align: center;
+}
+
+.lines {
+  border-top: 1px solid var(--gk-line);
+}
+
+.line {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--gk-line);
+}
+
+.line:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
 /* ---- create ---- */
 .typeCard {
   display: block;
