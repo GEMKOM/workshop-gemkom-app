@@ -25,6 +25,7 @@ import {
   type NewRequestItem,
   type RequestPriority,
 } from '@/api/departmentRequests';
+import { DateField } from '@/ui/DateField/DateField';
 import { errorText, notify } from '@/ui/notify';
 import { StickyActions } from '@/ui/StickyActions';
 import classes from './DepartmentRequests.module.css';
@@ -146,12 +147,11 @@ export function RequestCreatePage() {
               value={title}
               onChange={(e) => setTitle(e.currentTarget.value)}
             />
-            <TextInput
+            <DateField
               label="İhtiyaç Tarihi"
-              type="date"
               required
               value={neededDate}
-              onChange={(e) => setNeededDate(e.currentTarget.value)}
+              onChange={setNeededDate}
             />
             <NativeSelect
               label="Öncelik"

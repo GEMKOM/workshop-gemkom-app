@@ -1,4 +1,4 @@
-import { Group, Loader, Pagination, Paper, Stack, Text, TextInput } from '@mantine/core';
+import { Group, Loader, Pagination, Paper, Stack, Text } from '@mantine/core';
 import { IconCircleCheck } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import {
   type TimerArea,
 } from '@/api/machining';
 import { formatDateTime } from '@/lib/format';
+import { DateField } from './DateField/DateField';
 import classes from './FinishedTimers.module.css';
 
 // The legacy "Biten" tab of machining and CNC (finishedTimers.js, the same
@@ -75,21 +76,19 @@ export function FinishedTimers({ area }: { area: TimerArea }) {
   return (
     <Stack gap="sm">
       <div className={classes.range}>
-        <TextInput
-          type="date"
+        <DateField
           label="Başlangıç Tarihi"
           value={start}
-          onChange={(e) => {
-            setStart(e.currentTarget.value);
+          onChange={(next) => {
+            setStart(next);
             setPage(1);
           }}
         />
-        <TextInput
-          type="date"
+        <DateField
           label="Bitiş Tarihi"
           value={end}
-          onChange={(e) => {
-            setEnd(e.currentTarget.value);
+          onChange={(next) => {
+            setEnd(next);
             setPage(1);
           }}
         />
