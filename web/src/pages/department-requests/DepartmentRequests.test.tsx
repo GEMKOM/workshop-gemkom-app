@@ -300,6 +300,8 @@ describe('create department request', () => {
     });
     fireEvent.change(screen.getByLabelText(/Detaylı Açıklama/), { target: { value: 'Torna' } });
     fireEvent.change(screen.getByLabelText(/Ürün Adı/), { target: { value: 'SKF 6205' } });
+    // 5 April, never 4 May.
+    fireEvent.change(screen.getByLabelText(/İhtiyaç Tarihi/), { target: { value: '05042027' } });
     fireEvent.click(screen.getByRole('button', { name: 'Talep Oluştur' }));
     expect(await screen.findByText('Lütfen talep tipini seçin.')).toBeInTheDocument();
 
@@ -311,6 +313,7 @@ describe('create department request', () => {
     expect(JSON.parse(String(post.init.body))).toMatchObject({
       title: 'Rulman',
       priority: 'normal',
+      needed_date: '2027-04-05',
       items: [{ item_code: '730.10.004', item_description: 'SKF 6205', quantity: 1, unit: 'adet' }],
     });
   });

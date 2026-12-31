@@ -293,4 +293,28 @@ describe('cnc task', () => {
       ),
     );
   });
+
+  it('reads typed manual times day first', async () => {
+    const calls = serveTask();
+    signIn({ permissions: perms });
+    renderApp('/cnc_cutting/tasks/?machine_id=7&key=CNC-2278');
+    fireEvent.click(await screen.findByRole('button', { name: 'Manuel' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Manuel Süre Girişi' });
+    fireEvent.change(within(dialog).getByLabelText('Başlangıç'), {
+      target: { value: '030420260830' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Bitiş'), {
+      target: { value: '03/04/2026 10:15' },
+    });
+    expect(within(dialog).getByText('Süre: 1 saat 45 dakika')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.url.pathname === '/cnc_cutting/manual-time/')?.body).toMatchObject(
+        {
+          start_time: new Date(2026, 3, 3, 8, 30).getTime(),
+          finish_time: new Date(2026, 3, 3, 10, 15).getTime(),
+        },
+      ),
+    );
+  });
 });

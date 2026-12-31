@@ -1,15 +1,4 @@
-import {
-  Alert,
-  Button,
-  Center,
-  Group,
-  Loader,
-  Modal,
-  Stack,
-  Text,
-  Textarea,
-  TextInput,
-} from '@mantine/core';
+import { Alert, Button, Center, Group, Loader, Modal, Stack, Text, Textarea } from '@mantine/core';
 import { IconExclamationCircle, IconPlayerPlay, IconPlayerStop } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -28,6 +17,7 @@ import { activeOnMachineQueryOptions, machineQueryOptions, stopModuleTimer } fro
 import { createMaintenanceRequest } from '@/api/maintenance';
 import { syncedNow, syncServerTime } from '@/api/time';
 import { timersChanged } from '@/api/timers';
+import { DateTimeField } from '@/ui/DateField/DateField';
 import { errorText, notify } from '@/ui/notify';
 import { StickyActions } from '@/ui/StickyActions';
 import { TimerScreen, type TimerDetail } from '@/ui/TimerScreen';
@@ -428,17 +418,15 @@ function CncTaskScreen({
         title={needsComment ? 'Bekletme Görevi Manuel Giriş' : 'Manuel Süre Girişi'}
       >
         <Stack gap="sm">
-          <TextInput
-            type="datetime-local"
+          <DateTimeField
             label="Başlangıç"
             value={manual.start}
-            onChange={(e) => setManual({ ...manual, start: e.currentTarget.value, error: '' })}
+            onChange={(start) => setManual({ ...manual, start, error: '' })}
           />
-          <TextInput
-            type="datetime-local"
+          <DateTimeField
             label="Bitiş"
             value={manual.end}
-            onChange={(e) => setManual({ ...manual, end: e.currentTarget.value, error: '' })}
+            onChange={(end) => setManual({ ...manual, end, error: '' })}
           />
           {durationText(manual.start, manual.end) ? (
             <Text size="sm" c="dimmed">
